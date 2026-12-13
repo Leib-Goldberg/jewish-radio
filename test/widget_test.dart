@@ -12,5 +12,8 @@ void main() {
   test('Station list contains the configured stations', () {
     expect(stations, isNotEmpty);
     expect(stations.first.name, 'קול חי רדיו');
+    final kolBarama =
+        stations.singleWhere((station) => station.name == 'קול ברמה');
+    expect(kolBarama.streamUrl, 'http://kb.cdnwz.net/kol_barama');
   });
 }

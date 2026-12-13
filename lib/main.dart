@@ -34,6 +34,10 @@ const stations = <Station>[
   Station('קול חי מיוזיק', 'מוזיקה יהודית וחסידית ברציפות',
       streamUrl: 'https://live.kcm.fm/livemusic/hls.m3u8',
       searches: ['קול חי מיוזיק', 'Kol Chai Music'], countryCode: 'IL'),
+  // Site: https://kol-barama.co.il/
+  Station('קול ברמה', 'חדשות, תוכניות ותוכן יהודי',
+      streamUrl: 'http://kb.cdnwz.net/kol_barama',
+      searches: ['קול ברמה', 'Kol Barama'], countryCode: 'IL'),
   // Site: https://jewishmusicstream.com/playing/
   Station('Jewish Music Stream', 'The best Jewish music, 24/6',
       // streamUrl: 'PASTE_DIRECT_STREAM_URL_HERE',
@@ -80,8 +84,10 @@ class _RadioPageState extends State<RadioPage> {
   final Player _player = Player();
   final Map<String, String> _urlCache = {};
   int? _current;
+  int _playRequestId = 0;
   Status _status = Status.idle;
   String _nowPlaying = '';
+  bool _isStopping = false;
 
   @override
   void initState() {
@@ -147,27 +153,50 @@ class _RadioPageState extends State<RadioPage> {
   }
 
   Future<void> _onTap(int i) async {
+    if (_isStopping) return;
     if (_current == i && _status != Status.error) {
-      await _player.stop();
-      setState(() {
-        _current = null;
-        _status = Status.idle;
-        _nowPlaying = '';
-      });
+      await _stopPlayback();
       return;
     }
+    final requestId = ++_playRequestId;
     setState(() {
       _current = i;
       _status = Status.loading;
       _nowPlaying = '';
     });
     final url = await _resolve(stations[i]);
-    if (!mounted || _current != i) return;
+    if (!mounted || _current != i || requestId != _playRequestId) return;
     if (url == null) {
       setState(() => _status = Status.error);
       return;
     }
     await _player.open(Media(url));
+  }
+
+  Future<void> _stopPlayback() async {
+    if (_isStopping) return;
+    ++_playRequestId;
+    setState(() => _isStopping = true);
+    try {
+      await _player.stop();
+      if (!mounted) return;
+      setState(() {
+        _current = null;
+        _status = Status.idle;
+        _nowPlaying = '';
+        _isStopping = false;
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not stop playback: $error')),
+        );
+      }
+    } finally {
+      if (mounted && _isStopping) {
+        setState(() => _isStopping = false);
+      }
+    }
   }
 
   @override
@@ -184,7 +213,17 @@ class _RadioPageState extends State<RadioPage> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Jewish Radio  •  רדיו יהודי')),
+      appBar: AppBar(
+        title: const Text('Jewish Radio  •  רדיו יהודי'),
+        actions: [
+          TextButton.icon(
+            onPressed: _isStopping ? null : _stopPlayback,
+            icon: const Icon(Icons.stop_circle_outlined),
+            label: const Text('Stop'),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
