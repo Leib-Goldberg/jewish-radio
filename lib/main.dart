@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart';
 
@@ -153,7 +153,7 @@ class _RadioPageState extends State<RadioPage> {
   }
 
   Future<void> _onTap(int i) async {
-    if (_isStopping) return;
+    if (_isStopping || _status == Status.loading) return;
     if (_current == i && _status != Status.error) {
       await _stopPlayback();
       return;
@@ -169,6 +169,10 @@ class _RadioPageState extends State<RadioPage> {
     if (url == null) {
       setState(() => _status = Status.error);
       return;
+    }
+    final platform = _player.platform;
+    if (platform is NativePlayer) {
+      await platform.setProperty('demuxer-readahead-secs', '30');
     }
     await _player.open(Media(url));
   }
@@ -237,12 +241,13 @@ class _RadioPageState extends State<RadioPage> {
               final playing = active && _status == Status.playing;
               final loading = active && _status == Status.loading;
               final error = active && _status == Status.error;
+              final disabled = _isStopping || _status == Status.loading;
               return Material(
                 color: active ? cs.primaryContainer : cs.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(16),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(16),
-                  onTap: () => _onTap(i),
+                  onTap: disabled ? null : () => _onTap(i),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Row(
@@ -279,6 +284,15 @@ class _RadioPageState extends State<RadioPage> {
                               Text(s.description,
                                   textDirection: _dir(s.description),
                                   style: Theme.of(context).textTheme.bodySmall),
+                              if (loading)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Text(
+                                    'Connecting to stream...',
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ),
                               if (error)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 6),
