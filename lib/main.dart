@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart';
@@ -6,7 +7,7 @@ import 'package:media_kit/media_kit.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
-  runApp(const JewishRadioApp());
+  runApp(const FrumRadioApp());
 }
 
 /// ---------------------------------------------------------------
@@ -28,35 +29,39 @@ class Station {
 const stations = <Station>[
   // Site: https://www.rlive.co.il/station/93fm
   Station('קול חי רדיו', 'חדשות, תורה ותוכניות למשפחה',
-      streamUrl: 'https://live.kcm.fm/live-new',
+    streamUrl: 'https://live.kcm.fm/live-new',
       searches: ['קול חי', 'Kol Chai'], countryCode: 'IL'),
   // Site: https://kcm.fm/
   Station('קול חי מיוזיק', 'מוזיקה יהודית וחסידית ברציפות',
-      streamUrl: 'https://live.kcm.fm/livemusic/hls.m3u8',
+    streamUrl: 'https://live.kcm.fm/livemusic/hls.m3u8',
       searches: ['קול חי מיוזיק', 'Kol Chai Music'], countryCode: 'IL'),
   // Site: https://kol-barama.co.il/
   Station('קול ברמה', 'חדשות, תוכניות ותוכן יהודי',
-      streamUrl: 'http://kb.cdnwz.net/kol_barama',
+    streamUrl: 'http://kb.cdnwz.net/kol_barama',
       searches: ['קול ברמה', 'Kol Barama'], countryCode: 'IL'),
+  // Site: https://www.kol-play.co.il/
+  Station('קול פליי', 'מוזיקה יהודית מכל הסגנונות',
+    streamUrl: 'https://cdn.cybercdn.live/Kol_Barama/Music/icecast.audio',
+      searches: ['קול פליי', 'Kol Play'], countryCode: 'IL'),
   // Site: https://jewishmusicstream.com/playing/
   Station('Jewish Music Stream', 'The best Jewish music, 24/6',
-      // streamUrl: 'PASTE_DIRECT_STREAM_URL_HERE',
+    // streamUrl: 'PASTE_DIRECT_STREAM_URL_HERE',
       searches: ['Jewish Music Stream']),
   // Site: https://toker.fm/
   Station('Toker', 'Jewish music and more',
-      streamUrl: 'https://toker.fm/api/stream',
+    streamUrl: 'https://toker.fm/api/stream',
       searches: ['Toker']),
   // Site: https://www.chabad.org/multimedia/music_cdo/aid/3963654/jewish/Jewish-Music-App.htm
   Station('Chabad.org Jewish Music', 'Chassidic & Jewish music',
-      // streamUrl: 'PASTE_DIRECT_STREAM_URL_HERE',
+    // streamUrl: 'PASTE_DIRECT_STREAM_URL_HERE',
       searches: ['Chabad.org Jewish Music']),
 ];
 
-class JewishRadioApp extends StatelessWidget {
-  const JewishRadioApp({super.key});
+class FrumRadioApp extends StatelessWidget {
+  const FrumRadioApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Jewish Radio',
+        title: 'FrumRadio',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorSchemeSeed: const Color(0xFF1F4E9C),
@@ -94,10 +99,13 @@ class _RadioPageState extends State<RadioPage> {
     super.initState();
     _listenForMetadata();
     _player.stream.error.listen((e) {
-      if (mounted && _current != null) setState(() => _status = Status.error);
+      if (mounted && _current != null) {
+        setState(() => _status = Status.error);
+      }
     });
     _player.stream.playing.listen((p) {
-      if (mounted && p && _current != null) {
+      if (!mounted) return;
+      if (p && _current != null) {
         setState(() => _status = Status.playing);
       }
     });
@@ -127,18 +135,21 @@ class _RadioPageState extends State<RadioPage> {
     if (_urlCache.containsKey(s.name)) return _urlCache[s.name];
     for (final q in s.searches) {
       try {
-        final uri = Uri.https('de1.api.radio-browser.info',
-            '/json/stations/search', {
-          'name': q,
-          'hidebroken': 'true',
-          'order': 'votes',
-          'reverse': 'true',
-          'limit': '5',
-          if (s.countryCode != null) 'countrycode': s.countryCode!,
-        });
-        final r = await http.get(uri, headers: {
-          'User-Agent': 'JewishRadioApp/1.0'
-        }).timeout(const Duration(seconds: 10));
+        final uri = Uri.https(
+          'de1.api.radio-browser.info',
+          '/json/stations/search',
+          {
+            'name': q,
+            'hidebroken': 'true',
+            'order': 'votes',
+            'reverse': 'true',
+            'limit': '5',
+            if (s.countryCode != null) 'countrycode': s.countryCode!,
+          },
+        );
+        final r = await http
+            .get(uri, headers: {'User-Agent': 'FrumRadio/1.0'})
+            .timeout(const Duration(seconds: 10));
         final list = jsonDecode(r.body) as List;
         if (list.isNotEmpty) {
           final url = (list.first['url_resolved'] as String?) ?? '';
@@ -218,7 +229,7 @@ class _RadioPageState extends State<RadioPage> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Jewish Radio  •  רדיו יהודי'),
+        title: const Text('FrumRadio  •  רדיו יהודי'),
         actions: [
           TextButton.icon(
             onPressed: _isStopping ? null : _stopPlayback,
@@ -258,58 +269,66 @@ class _RadioPageState extends State<RadioPage> {
                           child: loading
                               ? const Padding(
                                   padding: EdgeInsets.all(8),
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 3))
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 3,
+                                  ),
+                                )
                               : Icon(
                                   error
                                       ? Icons.error_outline
                                       : (active
-                                          ? Icons.stop_circle_outlined
-                                          : Icons.play_circle_outline),
+                                            ? Icons.stop_circle_outlined
+                                            : Icons.play_circle_outline),
                                   size: 36,
-                                  color: error ? cs.error : cs.primary),
+                                  color: error ? cs.error : cs.primary,
+                                ),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(s.name,
-                                  textDirection: _dir(s.name),
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.w600)),
+                              Text(
+                                s.name,
+                                textDirection: _dir(s.name),
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
                               const SizedBox(height: 2),
-                              Text(s.description,
-                                  textDirection: _dir(s.description),
-                                  style: Theme.of(context).textTheme.bodySmall),
+                              Text(
+                                s.description,
+                                textDirection: _dir(s.description),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
                               if (loading)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 6),
                                   child: Text(
                                     'Connecting to stream...',
-                                    style:
-                                        Theme.of(context).textTheme.bodySmall,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
                                   ),
                                 ),
                               if (error)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 6),
                                   child: Text(
-                                      'Could not play this station. Tap to retry.',
-                                      style: TextStyle(color: cs.error)),
+                                    'Could not play this station. Tap to retry.',
+                                    style: TextStyle(color: cs.error),
+                                  ),
                                 ),
                               if (playing && _nowPlaying.isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 8),
-                                  child: Text(_nowPlaying,
-                                      textDirection: _dir(_nowPlaying),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                              fontWeight: FontWeight.w500)),
+                                  child: Text(
+                                    _nowPlaying,
+                                    textDirection: _dir(_nowPlaying),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(fontWeight: FontWeight.w500),
+                                  ),
                                 ),
                             ],
                           ),

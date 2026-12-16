@@ -1,4 +1,4 @@
-name: jewish_radio
+name: frum_radio
 description: Simple internet radio with Jewish stations.
 publish_to: none
 version: 1.0.0+1
@@ -19,6 +19,30 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.4
+  msix: ^3.18.0
 
 flutter:
   uses-material-design: true
+
+flutter_launcher_icons:
+  image_path: images/FrumRadio.png
+  android: true
+  adaptive_icon_background: "#0B1E33"
+  adaptive_icon_foreground: images/FrumRadio.png
+  windows:
+    generate: true
+    image_path: images/FrumRadio.png
+    icon_size: 256
+
+msix_config:
+  display_name: FrumRadio
+  publisher_display_name: FrumRadio
+  identity_name: FrumRadio.Local
+  msix_version: 1.0.0.0
+  logo_path: images/FrumRadio.png
+  capabilities: internetClient
+  architecture: x64
+  output_name: FrumRadio
+  store: false
+  install_certificate: false

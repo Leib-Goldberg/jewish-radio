@@ -6,7 +6,7 @@
 // tree, read text, and verify that the values of widget properties are correct.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jewish_radio/main.dart';
+import 'package:frum_radio/main.dart';
 
 void main() {
   test('Station list contains the configured stations', () {
@@ -15,5 +15,9 @@ void main() {
     final kolBarama =
         stations.singleWhere((station) => station.name == 'קול ברמה');
     expect(kolBarama.streamUrl, 'http://kb.cdnwz.net/kol_barama');
+    final kolPlay =
+        stations.singleWhere((station) => station.name == 'קול פליי');
+    expect(kolPlay.streamUrl,
+        'https://cdn.cybercdn.live/Kol_Barama/Music/icecast.audio');
   });
 }
