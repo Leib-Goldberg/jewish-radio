@@ -229,7 +229,7 @@ class _RadioPageState extends State<RadioPage> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('FrumRadio  •  רדיו יהודי'),
+        title: const Text('FrumRadio'),
         actions: [
           TextButton.icon(
             onPressed: _isStopping ? null : _stopPlayback,
