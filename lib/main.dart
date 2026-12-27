@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -88,11 +89,18 @@ class RadioPage extends StatefulWidget {
 class _RadioPageState extends State<RadioPage> {
   final Player _player = Player();
   final Map<String, String> _urlCache = {};
+  static const int _maxReconnectAttempts = 3;
+  static const Duration _reconnectDelay = Duration(seconds: 2);
+  static const Duration _reconnectWatchdog = Duration(seconds: 10);
   int? _current;
   int _playRequestId = 0;
+  int _reconnectAttempts = 0;
   Status _status = Status.idle;
   String _nowPlaying = '';
   bool _isStopping = false;
+  bool _reconnectInProgress = false;
+  Timer? _reconnectTimer;
+  Timer? _reconnectWatchdogTimer;
 
   @override
   void initState() {
@@ -100,12 +108,13 @@ class _RadioPageState extends State<RadioPage> {
     _listenForMetadata();
     _player.stream.error.listen((e) {
       if (mounted && _current != null) {
-        setState(() => _status = Status.error);
+        _handlePlaybackError();
       }
     });
     _player.stream.playing.listen((p) {
       if (!mounted) return;
       if (p && _current != null) {
+        _reconnectWatchdogTimer?.cancel();
         setState(() => _status = Status.playing);
       }
     });
@@ -170,6 +179,7 @@ class _RadioPageState extends State<RadioPage> {
       return;
     }
     final requestId = ++_playRequestId;
+    _cancelReconnect();
     setState(() {
       _current = i;
       _status = Status.loading;
@@ -184,13 +194,94 @@ class _RadioPageState extends State<RadioPage> {
     final platform = _player.platform;
     if (platform is NativePlayer) {
       await platform.setProperty('demuxer-readahead-secs', '30');
+      await platform.setProperty('network-timeout', '10');
     }
     await _player.open(Media(url));
+  }
+
+  void _handlePlaybackError() {
+    if (!mounted ||
+        _current == null ||
+        _reconnectInProgress ||
+        _reconnectAttempts >= _maxReconnectAttempts) {
+      if (mounted && _current != null && !_reconnectInProgress) {
+        setState(() => _status = Status.error);
+      }
+      return;
+    }
+
+    final requestId = _playRequestId;
+    final stationIndex = _current!;
+    _reconnectAttempts++;
+    _reconnectInProgress = true;
+    _reconnectWatchdogTimer?.cancel();
+    setState(() => _status = Status.loading);
+    _reconnectTimer = Timer(_reconnectDelay, () {
+      _reconnect(requestId, stationIndex);
+    });
+  }
+
+  Future<void> _reconnect(int requestId, int stationIndex) async {
+    if (!mounted ||
+        requestId != _playRequestId ||
+        _current != stationIndex) {
+      _reconnectInProgress = false;
+      return;
+    }
+
+    try {
+      await _player.stop();
+      final url = await _resolve(stations[stationIndex]);
+      if (!mounted ||
+          requestId != _playRequestId ||
+          _current != stationIndex) {
+        _reconnectInProgress = false;
+        return;
+      }
+      if (url == null) {
+        _reconnectInProgress = false;
+        setState(() => _status = Status.error);
+        return;
+      }
+
+      final platform = _player.platform;
+      if (platform is NativePlayer) {
+        await platform.setProperty('demuxer-readahead-secs', '30');
+        await platform.setProperty('network-timeout', '10');
+      }
+      await _player.open(Media(url));
+      _reconnectInProgress = false;
+      _reconnectWatchdogTimer = Timer(_reconnectWatchdog, () {
+        if (mounted &&
+            requestId == _playRequestId &&
+            _current == stationIndex &&
+            _status == Status.loading) {
+          _handlePlaybackError();
+        }
+      });
+    } catch (_) {
+      _reconnectInProgress = false;
+      if (mounted &&
+          requestId == _playRequestId &&
+          _current == stationIndex) {
+        _handlePlaybackError();
+      }
+    }
+  }
+
+  void _cancelReconnect() {
+    _reconnectTimer?.cancel();
+    _reconnectWatchdogTimer?.cancel();
+    _reconnectTimer = null;
+    _reconnectWatchdogTimer = null;
+    _reconnectAttempts = 0;
+    _reconnectInProgress = false;
   }
 
   Future<void> _stopPlayback() async {
     if (_isStopping) return;
     ++_playRequestId;
+    _cancelReconnect();
     setState(() => _isStopping = true);
     try {
       await _player.stop();
@@ -216,6 +307,7 @@ class _RadioPageState extends State<RadioPage> {
 
   @override
   void dispose() {
+    _cancelReconnect();
     _player.dispose();
     super.dispose();
   }

@@ -1,7 +1,7 @@
 name: frum_radio
 description: Simple internet radio with Jewish stations.
 publish_to: none
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ">=3.13.0 <4.0.0"
@@ -39,7 +39,7 @@ msix_config:
   display_name: FrumRadio
   publisher_display_name: FrumRadio
   identity_name: FrumRadio.Local
-  msix_version: 1.0.0.0
+  msix_version: 1.0.1.0
   logo_path: images/FrumRadio.png
   capabilities: internetClient
   architecture: x64
